@@ -1,0 +1,9 @@
+# Documents are private: only this PC may open the interface, and nothing is reported.
+[server]
+address = "localhost"
+
+[client]
+toolbarMode = "minimal"  # no button for publishing the app
+
+[browser]
+gatherUsageStats = false

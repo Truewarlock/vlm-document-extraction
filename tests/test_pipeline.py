@@ -118,6 +118,21 @@ def test_document_stays_pending_while_ollama_is_down(make):
     assert pipeline.storage.search()[0].status is Status.ACCEPTED
 
 
+def test_review_during_extraction_wins(make):
+    pipeline = make(BAD)
+    drop(pipeline)
+    pipeline.run(once=True)
+    stored = pipeline.storage.search()[0]
+
+    def review_meanwhile(prepared, temperature=0):
+        pipeline.storage.save_review(stored.id, GOOD.document)
+        return BAD
+
+    pipeline._extract = review_meanwhile
+    pipeline.process_all(Status.FAILED)
+    assert pipeline.storage.get(stored.id).status is Status.REVIEWED
+
+
 def test_interrupted_move_is_finished(make):
     pipeline = make(GOOD)
     path = drop(pipeline)

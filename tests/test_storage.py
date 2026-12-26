@@ -166,3 +166,28 @@ def test_unknown_document_and_newer_database_are_rejected(storage, tmp_path):
     db.close()
     with pytest.raises(RuntimeError, match="99"):
         Storage(path)
+
+
+def test_spending_counts_only_checked_receipts_and_bills(storage):
+    add(storage, "1", vendor="A", total=0.10)
+    add(storage, "2", vendor="A", total=0.20)
+    add(storage, "3", vendor="A", total=5, currency="EUR")
+    add(storage, "4", vendor="A", total=7, document_type="other")
+    unchecked = storage.add_file("5", Path("e"))
+    storage.save_extraction(unchecked, extraction(document()), [Issue.TOTAL_UNVERIFIED])
+    found = {(s.month, s.vendor, s.currency): (s.total, s.documents) for s in storage.spending()}
+    assert found == {
+        ("2026-04", "A", "RON"): (Decimal("0.30"), 2),
+        ("2026-04", "A", "EUR"): (Decimal("5.00"), 1),
+    }
+
+
+def test_possible_duplicates(storage):
+    one, two = add(storage, "1"), add(storage, "2", vendor="Misread name")
+    add(storage, "3", total=9)
+    add(storage, "4", currency="EUR")
+    add(storage, "5", total=None)
+    add(storage, "6", total=None)
+    assert storage.possible_duplicates() == {one: [two], two: [one]}
+    storage.save_review(two, document(document_type="other"))
+    assert storage.possible_duplicates() == {}

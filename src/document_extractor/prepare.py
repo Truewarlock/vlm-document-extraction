@@ -36,6 +36,14 @@ def prepare(path: Path) -> Prepared:
     raise PrepareError(f"Unsupported file type: {path.suffix}")
 
 
+def render_pages(path: Path, limit: int) -> list[bytes]:
+    """The first pages as images, for showing to a person."""
+    if path.suffix.lower() == ".pdf":
+        with pdfium.PdfDocument(path.read_bytes()) as pdf:
+            return [_render(pdf[index]) for index in range(min(len(pdf), limit))]
+    return list(prepare(path).images)
+
+
 def _prepare_pdf(path: Path) -> Prepared:
     # Read first, so that no handle stays open on the file.
     with pdfium.PdfDocument(path.read_bytes()) as pdf:

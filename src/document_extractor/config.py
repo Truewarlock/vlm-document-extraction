@@ -25,6 +25,8 @@ MAX_IMAGE_PAGES = 4
 MAX_TEXT_CHARS = 20_000
 MIN_PAGE_TEXT_CHARS = 50  # a PDF page with less text than this counts as a scan
 
+MAX_PREVIEW_PAGES = 10
+
 FILE_SETTLE_SECONDS = 2  # a file is complete when it has not changed for this long
 LOCKED_FILE_SECONDS = 30  # how long --once waits for unfinished files
 SCAN_SECONDS = 60  # safety net in case a folder event is missed

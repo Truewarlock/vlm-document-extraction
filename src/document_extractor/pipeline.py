@@ -26,7 +26,7 @@ from document_extractor.extract import (
 )
 from document_extractor.ingest import Inbox, hash_file, watch
 from document_extractor.prepare import Prepared, prepare
-from document_extractor.storage import Status, Storage, StoredDocument
+from document_extractor.storage import AlreadyReviewed, Status, Storage, StoredDocument
 from document_extractor.validate import find_issues
 
 log = logging.getLogger(__name__)
@@ -100,7 +100,10 @@ class Pipeline:
     def process_all(self, status: Status = Status.PENDING) -> None:
         """Oldest first, one at a time: the GPU only fits one."""
         for stored in reversed(self.storage.search(status=status)):
-            self.process(stored)
+            try:
+                self.process(stored)
+            except AlreadyReviewed:
+                log.info("document %d: reviewed by hand in the meantime, kept", stored.id)
 
     def run(self, stop: threading.Event | None = None, *, once: bool = False) -> None:
         """Process the inbox until `stop` is set, or until it is empty with `once`."""

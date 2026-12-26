@@ -104,6 +104,19 @@ class StoredDocument:
 
 
 @dataclass(frozen=True)
+class Spending:
+    month: str | None  # YYYY-MM
+    vendor: str | None
+    currency: str
+    total: Decimal
+    documents: int
+
+
+class AlreadyReviewed(ValueError):
+    """A person has checked this document, so a model run must not replace it."""
+
+
+@dataclass(frozen=True)
 class Correction:
     field: str
     old_value: str | None
@@ -173,7 +186,7 @@ class Storage:
             status = Status.NEEDS_REVIEW if issues else Status.ACCEPTED
         with self._transaction():
             if self._row(document_id)["status"] == Status.REVIEWED:
-                raise ValueError(f"Document {document_id} was reviewed by hand")
+                raise AlreadyReviewed(f"Document {document_id} was reviewed by hand")
             self._db.execute(
                 """INSERT INTO extractions (document_id, model, prompt_version, raw_output,
                 duration_seconds, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -235,6 +248,41 @@ class Storage:
             f"SELECT * FROM documents {where} ORDER BY id DESC", values
         ).fetchall()
         return [self._load(row) for row in rows]
+
+    def spending(self) -> list[Spending]:
+        """Totals of checked receipts and bills. Currencies are never added together."""
+        rows = self._db.execute(
+            """SELECT substr(document_date, 1, 7) AS month, vendor, currency,
+                sum(total_minor) AS total_minor, count(*) AS documents
+            FROM documents
+            WHERE status IN ('accepted', 'reviewed') AND document_type IN ('receipt', 'bill')
+                AND total_minor IS NOT NULL AND currency IS NOT NULL
+            GROUP BY month, vendor, currency ORDER BY month DESC, vendor"""
+        )
+        return [
+            Spending(
+                row["month"],
+                row["vendor"],
+                row["currency"],
+                _from_minor(row["total_minor"]),
+                row["documents"],
+            )
+            for row in rows
+        ]
+
+    def possible_duplicates(self) -> dict[int, list[int]]:
+        """Documents with the same date, total and currency, such as two photos of a receipt."""
+        rows = self._db.execute(
+            """SELECT a.id, b.id AS other FROM documents a JOIN documents b
+            ON a.id != b.id AND a.document_date = b.document_date
+                AND a.total_minor = b.total_minor AND a.currency = b.currency
+            WHERE a.document_type != 'other' AND b.document_type != 'other'
+            ORDER BY a.id, b.id"""
+        )
+        found: dict[int, list[int]] = {}
+        for row in rows:
+            found.setdefault(row["id"], []).append(row["other"])
+        return found
 
     @contextmanager
     def _transaction(self) -> Iterator[None]:
