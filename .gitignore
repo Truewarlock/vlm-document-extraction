@@ -1,0 +1,16 @@
+# Private documents and extracted data: never commit
+inbox/
+data/
+*.db
+*.db-*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+
+# Local settings
+.env
+.streamlit/secrets.toml
