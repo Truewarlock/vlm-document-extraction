@@ -33,7 +33,7 @@ Open the interface from this folder, so that its settings apply (they limit it t
 uv run streamlit run src/document_extractor/app.py
 ```
 
-Drop files on the Documents page, or copy them into `inbox/`. Either way the pipeline must be running to process them.
+Drop files on the Documents page, or copy them into `inbox/`. Either way the pipeline must be running to process them. The page updates by itself.
 
 Files leave `inbox/`: new ones move to `data/files/`, and copies of known ones to `data/duplicates/`.
 

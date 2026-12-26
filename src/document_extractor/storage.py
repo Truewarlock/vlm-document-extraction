@@ -152,6 +152,15 @@ class Storage:
     def close(self) -> None:
         self._db.close()
 
+    def version(self) -> tuple[object, ...]:
+        """A cheap value that changes when a document is added, extracted or reviewed."""
+        return tuple(
+            self._db.execute(
+                """SELECT count(*), max(updated_at), (SELECT max(id) FROM extractions)
+                FROM documents"""
+            ).fetchone()
+        )
+
     def add_file(self, file_hash: str, file_path: Path) -> int | None:
         """Register a new file as pending. Return None if its content is already known."""
         now = _now()

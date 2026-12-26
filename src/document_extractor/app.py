@@ -42,6 +42,8 @@ ISSUE_LABELS = {
     Issue.LINE_TOTAL_MISMATCH: "Quantity x unit price does not match an item's amount",
 }
 
+REFRESH_SECONDS = 2
+
 ITEM_COLUMNS = {"quantity": 6, "unit_price": 6, "line_total": 2}  # decimals
 
 
@@ -72,6 +74,8 @@ def _review_queue(storage: Storage) -> list[int]:
 
 
 def documents_page(storage: Storage) -> None:
+    # The version is read before the documents, so that no change in between is missed.
+    _refresh_on_change(storage.version())
     st.title("Documents")
     _show_upload()
     search, statuses, types = st.columns([2, 2, 1])
@@ -121,6 +125,15 @@ def documents_page(storage: Storage) -> None:
     )
 
 
+@st.fragment(run_every=REFRESH_SECONDS)
+def _refresh_on_change(shown: tuple[object, ...]) -> None:
+    """Redraw the page when the pipeline has stored something, and leave it alone otherwise."""
+    with Storage(config.DB_PATH) as storage:  # a timed run has no open connection
+        changed = storage.version() != shown
+    if changed:
+        st.rerun()
+
+
 def _show_upload() -> None:
     """Put dropped files in the inbox, where the pipeline finds them."""
     # A new key empties the widget, so that the next run does not save the files again.
@@ -140,7 +153,7 @@ def _show_upload() -> None:
         accept_multiple_files=True,
         key=key,
         on_change=save,
-        help="They are processed while the pipeline is running. Refresh the page to see the result.",
+        help="They are processed while the pipeline is running. The result appears by itself.",
     )
 
 

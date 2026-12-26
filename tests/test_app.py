@@ -72,6 +72,18 @@ def test_documents_can_be_searched_and_filtered(storage):
     assert not at.exception
 
 
+def test_version_changes_when_a_document_is_added_extracted_or_reviewed(storage, tmp_path):
+    versions = [storage.version()]
+    document_id = storage.add_file("a", tmp_path / "a.png")
+    versions.append(storage.version())
+    document = Document.model_validate_json(json.dumps(VALID))
+    for _ in range(2):
+        storage.save_extraction(document_id, Extraction(document, "{}", "m", "1", 1.0), [])
+        versions.append(storage.version())
+    assert storage.version() == versions[-1]
+    assert len(set(versions)) == 4
+
+
 def test_dropped_files_are_saved_to_the_inbox_once(storage, tmp_path, monkeypatch):
     inbox = tmp_path / "inbox"
     monkeypatch.setattr(config, "INBOX_DIR", inbox)
