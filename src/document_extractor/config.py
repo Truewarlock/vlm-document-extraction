@@ -1,6 +1,7 @@
 """Paths, model name and limits."""
 
 import os
+from decimal import Decimal
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -17,3 +18,6 @@ MAX_OUTPUT_TOKENS = 4096  # includes the model's thinking
 REQUEST_TIMEOUT_SECONDS = 180
 
 MAX_IMAGE_SIDE = 1600  # pixels
+
+AMOUNT_TOLERANCE = Decimal("0.05")
+MAX_DOCUMENT_AGE_YEARS = 10

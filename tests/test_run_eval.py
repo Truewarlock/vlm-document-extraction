@@ -77,5 +77,8 @@ def test_summary_counts_without_document_data():
     ]
     summary = run_eval.summarize(runs, "m", datetime(2026, 1, 1))
     assert "| `total` | 1/2 (50%) | - |" in summary
+    # VALID has consistent amounts, so the good one is accepted; the failed one is not.
+    assert "- Auto-accepted: 1/2 (50%)" in summary
+    assert "currency all correct: 1/1 (100%)" in summary
     assert "median 3.0 s, slowest 4.0 s" in summary
     assert "private-name" not in summary and "EXEMPLU" not in summary

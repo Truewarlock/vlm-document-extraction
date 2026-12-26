@@ -23,6 +23,7 @@ from document_extractor import config
 from document_extractor.extract import PROMPT_VERSION, Extraction, extract_image
 from document_extractor.prepare import prepare_image
 from document_extractor.schema import Document, Item
+from document_extractor.validate import find_issues
 
 TEST_SET_DIR = config.DATA_DIR / "testset"
 RUNS_DIR = config.DATA_DIR / "eval"
@@ -141,14 +142,22 @@ def summarize(
     """Counts only: results.md is committed, so it must not hold document data."""
     times = [result.duration_seconds for _, result, _ in runs]
     failed = sum(result.document is None for _, result, _ in runs)
-    all_key_fields = sum(
+    key_fields_correct = [
         all(o.correct for o in outcomes if o.field in KEY_FIELDS) for _, _, outcomes in runs
-    )
+    ]
+    accepted_correct = [
+        correct
+        for (_, result, _), correct in zip(runs, key_fields_correct)
+        if result.document and not find_issues(result.document)
+    ]
     lines = [
         f"## {when:%Y-%m-%d %H:%M}, {model}, prompt {PROMPT_VERSION}",
         "",
         f"- Documents: {len(runs)}, of which {failed} failed to extract",
-        f"- Total, date and currency all correct: {_share(all_key_fields, len(runs))}",
+        f"- Total, date and currency all correct: {_share(sum(key_fields_correct), len(runs))}",
+        f"- Auto-accepted: {_share(len(accepted_correct), len(runs))}",
+        "- Auto-accepted with total, date and currency all correct: "
+        f"{_share(sum(accepted_correct), len(accepted_correct))}",
         f"- Time per document: median {median(times):.1f} s, slowest {max(times):.1f} s",
         "",
         "| Field | Correct | Invented |",
@@ -166,6 +175,8 @@ def summarize(
 
 
 def _share(part: int, whole: int) -> str:
+    if not whole:
+        return "none"
     return f"{part}/{whole} ({part / whole:.0%})"
 
 
@@ -182,6 +193,8 @@ def evaluate(labels: dict[Path, Label], model: str):
             for o in outcomes:
                 if not o.correct:
                     print(f"    {o.field}: expected {_show(o.expected)}, got {_show(o.actual)}")
+            issues = find_issues(result.document)
+            print(f"    -> {'review: ' + ', '.join(issues) if issues else 'accepted'}")
         sys.stdout.flush()
     return runs
 
@@ -201,6 +214,7 @@ def save_details(runs, model: str, when: datetime) -> Path:
             "seconds": round(result.duration_seconds, 2),
             "error": result.error,
             "wrong": [o.field for o in outcomes if not o.correct],
+            "issues": find_issues(result.document) if result.document else [],
             "raw_output": result.raw_output,
         }
         for image, result, outcomes in runs

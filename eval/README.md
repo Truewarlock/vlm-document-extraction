@@ -59,4 +59,4 @@ uv run python eval/run_eval.py --model qwen3-vl:8b-instruct   # compare another 
 
 `results.md` holds counts only. Raw model output goes to `data/eval/`, which git ignores.
 
-The share of correct auto-accepted documents needs the validation rules from Milestone 2 and is not measured yet.
+**Auto-accepted** documents are those that pass every rule in `src/document_extractor/validate.py`. The plan's target is that at least 95% of them have a correct total, date and currency.
