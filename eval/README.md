@@ -1,6 +1,6 @@
 # Evaluation
 
-The test set lives in `data/testset/`, which git ignores. Each image has a label with the same name:
+The test set lives in `data/testset/`, which git ignores. Each file has a label with the same name:
 
 ```text
 data/testset/
@@ -12,9 +12,9 @@ data/testset/
 
 ## Labelling
 
-1. Copy JPG or PNG images into `data/testset/`. PDFs are not supported yet.
+1. Copy JPG, PNG or PDF files into `data/testset/`. Copy them, because files in the inbox are moved.
 2. Run `uv run python eval/run_eval.py --draft`. It never overwrites a label or a draft.
-3. Correct **every field** of each draft against the image, not only the ones that look wrong. The draft comes from the model being measured, so a missed error counts as a correct answer.
+3. Correct **every field** of each draft against the document, not only the ones that look wrong. The draft comes from the model being measured, so a missed error counts as a correct answer.
 4. Rename `name.draft.json` to `name.json`.
 
 ## Label format

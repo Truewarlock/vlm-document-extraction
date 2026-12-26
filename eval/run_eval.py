@@ -20,8 +20,8 @@ from statistics import median
 from pydantic import ValidationError
 
 from document_extractor import config
-from document_extractor.extract import PROMPT_VERSION, Extraction, extract_image
-from document_extractor.prepare import prepare_image
+from document_extractor.extract import PROMPT_VERSION, Extraction, extract
+from document_extractor.prepare import SUPPORTED_SUFFIXES, prepare
 from document_extractor.schema import Document, Item
 from document_extractor.validate import find_issues
 
@@ -29,7 +29,6 @@ TEST_SET_DIR = config.DATA_DIR / "testset"
 RUNS_DIR = config.DATA_DIR / "eval"
 RESULTS_PATH = Path(__file__).with_name("results.md")
 
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 KEY_FIELDS = ("total", "document_date", "currency")
 FIELDS = (
     *KEY_FIELDS,
@@ -88,23 +87,23 @@ def score(label: Label, document: Document | None) -> list[Outcome]:
     return outcomes
 
 
-def find_images(folder: Path) -> list[Path]:
-    images = sorted(p for p in folder.glob("*") if p.suffix.lower() in IMAGE_SUFFIXES)
-    repeated = [s for s, n in Counter(p.stem for p in images).items() if n > 1]
+def find_files(folder: Path) -> list[Path]:
+    files = sorted(p for p in folder.glob("*") if p.suffix.lower() in SUPPORTED_SUFFIXES)
+    repeated = [s for s, n in Counter(p.stem for p in files).items() if n > 1]
     if repeated:
-        raise SystemExit(f"Images share a name, so labels are ambiguous: {repeated}")
-    return images
+        raise SystemExit(f"Files share a name, so labels are ambiguous: {repeated}")
+    return files
 
 
-def load_labels(images: list[Path]) -> dict[Path, Label]:
+def load_labels(files: list[Path]) -> dict[Path, Label]:
     """Read every label before the slow part, so that all mistakes show up at once."""
     labels, problems = {}, []
-    for image in images:
-        path = image.with_suffix(".json")
+    for file in files:
+        path = file.with_suffix(".json")
         if not path.exists():
             continue
         try:
-            labels[image] = Label.model_validate_json(path.read_text(encoding="utf-8-sig"))
+            labels[file] = Label.model_validate_json(path.read_text(encoding="utf-8-sig"))
         except ValidationError as exc:
             problems += [
                 f"{path.name}: {'.'.join(map(str, e['loc']))}: {e['msg']}"
@@ -115,14 +114,14 @@ def load_labels(images: list[Path]) -> dict[Path, Label]:
     return labels
 
 
-def write_drafts(images: list[Path], model: str) -> None:
-    for image in images:
-        draft = image.with_suffix(".draft.json")
-        if image.with_suffix(".json").exists() or draft.exists():
+def write_drafts(files: list[Path], model: str) -> None:
+    for file in files:
+        draft = file.with_suffix(".draft.json")
+        if file.with_suffix(".json").exists() or draft.exists():
             continue
-        result = extract_image(prepare_image(image), model=model)
+        result = extract(prepare(file), model=model)
         if result.document is None:
-            print(f"{image.name}: no draft, label it by hand ({result.error})")
+            print(f"{file.name}: no draft, label it by hand ({result.error})")
             continue
         # Amounts as JSON numbers, which are easier to correct than strings.
         data = result.document.model_dump(mode="json")
@@ -133,7 +132,7 @@ def write_drafts(images: list[Path], model: str) -> None:
                 if amounts[key] is not None:
                     amounts[key] = float(amounts[key])
         draft.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
-        print(f"{image.name}: wrote {draft.name}", flush=True)
+        print(f"{file.name}: wrote {draft.name}", flush=True)
 
 
 def summarize(
@@ -182,11 +181,11 @@ def _share(part: int, whole: int) -> str:
 
 def evaluate(labels: dict[Path, Label], model: str):
     runs = []
-    for number, (image, label) in enumerate(labels.items(), start=1):
-        result = extract_image(prepare_image(image), model=model)
+    for number, (file, label) in enumerate(labels.items(), start=1):
+        result = extract(prepare(file), model=model)
         outcomes = score(label, result.document)
-        runs.append((image, result, outcomes))
-        print(f"[{number}/{len(labels)}] {image.name}: {result.duration_seconds:.1f} s")
+        runs.append((file, result, outcomes))
+        print(f"[{number}/{len(labels)}] {file.name}: {result.duration_seconds:.1f} s")
         if result.document is None:
             print(f"    failed: {result.error}")
         else:
@@ -210,14 +209,14 @@ def save_details(runs, model: str, when: datetime) -> Path:
     path = RUNS_DIR / f"{when:%Y%m%d-%H%M%S}-{re.sub(r'[^\w.-]', '_', model)}.json"
     details = [
         {
-            "file": image.name,
+            "file": file.name,
             "seconds": round(result.duration_seconds, 2),
             "error": result.error,
             "wrong": [o.field for o in outcomes if not o.correct],
             "issues": find_issues(result.document) if result.document else [],
             "raw_output": result.raw_output,
         }
-        for image, result, outcomes in runs
+        for file, result, outcomes in runs
     ]
     path.write_text(json.dumps(details, indent=2, ensure_ascii=False), encoding="utf-8")
     return path
@@ -233,16 +232,16 @@ def main() -> None:
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
 
-    images = find_images(args.folder)
-    if not images:
-        raise SystemExit(f"No JPG or PNG images in {args.folder}")
+    files = find_files(args.folder)
+    if not files:
+        raise SystemExit(f"No JPG, PNG or PDF files in {args.folder}")
     if args.draft:
-        write_drafts(images, args.model)
+        write_drafts(files, args.model)
         return
 
-    labels = load_labels(images)
-    if len(labels) < len(images):
-        print(f"Skipping {len(images) - len(labels)} images without a finished label")
+    labels = load_labels(files)
+    if len(labels) < len(files):
+        print(f"Skipping {len(files) - len(labels)} files without a finished label")
     if not labels:
         raise SystemExit("No labels yet. Start with --draft, see eval/README.md")
 

@@ -1,6 +1,6 @@
 """Ollama call and prompt.
 
-Try one image: uv run python -m document_extractor.extract path/to/receipt.jpg
+Try one file: uv run python -m document_extractor.extract path/to/receipt.jpg
 """
 
 import sys
@@ -8,11 +8,12 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
 import ollama
 from pydantic import ValidationError
 
 from document_extractor import config
-from document_extractor.prepare import prepare_image
+from document_extractor.prepare import Prepared, prepare
 from document_extractor.schema import Document
 
 # Change this whenever PROMPT or the schema changes, so results stay comparable.
@@ -48,6 +49,10 @@ subtotals, VAT (TVA) summaries, payments, change and older balances.
 """
 
 
+class ModelUnavailable(RuntimeError):
+    """Ollama is not running or the model is not installed. The document is not at fault."""
+
+
 @dataclass(frozen=True)
 class Extraction:
     """One model run. `document` is None when `error` is set."""
@@ -60,25 +65,30 @@ class Extraction:
     error: str | None = None
 
 
-def extract_image(
-    image: bytes, *, model: str = config.MODEL, client: ollama.Client | None = None
+def extract(
+    prepared: Prepared,
+    *,
+    model: str = config.MODEL,
+    temperature: float = config.TEMPERATURE,
+    client: ollama.Client | None = None,
 ) -> Extraction:
     client = client or ollama.Client(timeout=config.REQUEST_TIMEOUT_SECONDS)
-    can_think = "thinking" in (client.show(model).capabilities or [])
+    try:
+        can_think = "thinking" in (client.show(model).capabilities or [])
+    except ConnectionError as exc:
+        raise ModelUnavailable("Ollama is not running") from exc
+    except ollama.ResponseError as exc:
+        raise ModelUnavailable(f"Cannot use {model}: {exc.error}") from exc
+
     started = time.perf_counter()
-    response = client.chat(
-        model=model,
-        messages=[{"role": "user", "content": PROMPT, "images": [image]}],
-        format=Document.model_json_schema(),
-        # The thinking builds of qwen3-vl think even with think=False, and then return
-        # no answer. The instruct builds reject think=True.
-        think=True if can_think else None,
-        options={
-            "temperature": config.TEMPERATURE,
-            "num_ctx": config.CONTEXT_TOKENS,
-            "num_predict": config.MAX_OUTPUT_TOKENS,
-        },
-    )
+    try:
+        response = _chat(client, prepared, model, temperature, can_think)
+    except ConnectionError as exc:
+        raise ModelUnavailable("Ollama is not running") from exc
+    except (ollama.ResponseError, httpx.HTTPError) as exc:
+        duration = time.perf_counter() - started
+        error = f"The request failed: {exc or type(exc).__name__}"
+        return Extraction(None, "", model, PROMPT_VERSION, duration, error)
     duration = time.perf_counter() - started
     raw = response.message.content or ""
 
@@ -93,11 +103,32 @@ def extract_image(
     return Extraction(document, raw, model, PROMPT_VERSION, duration, error)
 
 
+def _chat(
+    client: ollama.Client, prepared: Prepared, model: str, temperature: float, can_think: bool
+) -> ollama.ChatResponse:
+    content = PROMPT
+    if prepared.text:
+        content += f"\nDocument text:\n{prepared.text}"
+    return client.chat(
+        model=model,
+        messages=[{"role": "user", "content": content, "images": list(prepared.images)}],
+        format=Document.model_json_schema(),
+        # The thinking builds of qwen3-vl think even with think=False, and then return
+        # no answer. The instruct builds reject think=True.
+        think=True if can_think else None,
+        options={
+            "temperature": temperature,
+            "num_ctx": config.CONTEXT_TOKENS,
+            "num_predict": config.MAX_OUTPUT_TOKENS,
+        },
+    )
+
+
 def main() -> int:
     if len(sys.argv) != 2:
-        print("Usage: python -m document_extractor.extract IMAGE", file=sys.stderr)
+        print("Usage: python -m document_extractor.extract FILE", file=sys.stderr)
         return 2
-    result = extract_image(prepare_image(Path(sys.argv[1])))
+    result = extract(prepare(Path(sys.argv[1])))
     print(f"{result.model}, {result.duration_seconds:.1f} s", file=sys.stderr)
     if result.document is None:
         print(f"{result.error}\nRaw output: {result.raw_output}", file=sys.stderr)

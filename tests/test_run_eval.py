@@ -61,11 +61,11 @@ def test_drafts_are_skipped_and_bad_labels_reported(tmp_path):
     for name in ("a.jpg", "b.png"):
         (tmp_path / name).touch()
     (tmp_path / "a.draft.json").write_text("{}")
-    images = run_eval.find_images(tmp_path)
-    assert run_eval.load_labels(images) == {}
+    files = run_eval.find_files(tmp_path)
+    assert run_eval.load_labels(files) == {}
     (tmp_path / "b.json").write_text(json.dumps(VALID | {"totl": 1}))
     with pytest.raises(SystemExit, match="b.json: totl"):
-        run_eval.load_labels(images)
+        run_eval.load_labels(files)
 
 
 def test_summary_counts_without_document_data():
