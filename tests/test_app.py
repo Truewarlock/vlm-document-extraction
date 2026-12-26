@@ -11,6 +11,7 @@ from streamlit.testing.v1 import AppTest
 
 from document_extractor import app, config
 from document_extractor.extract import Extraction
+from document_extractor.presence import pipeline_running
 from document_extractor.schema import Document
 from document_extractor.storage import Status, Storage
 from document_extractor.validate import Issue, find_issues
@@ -20,7 +21,7 @@ from test_schema import VALID
 @pytest.fixture
 def storage(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
-    with Storage(config.DB_PATH) as storage:
+    with pipeline_running(), Storage(config.DB_PATH) as storage:
         yield storage
 
 
@@ -57,6 +58,15 @@ def save(at):
 def test_empty_database_opens(storage):
     for page in app.PAGES:
         open_app(page)
+
+
+def test_every_page_warns_when_the_pipeline_is_off(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "DB_PATH", tmp_path / "test.db")
+    for page in app.PAGES:
+        assert "pipeline is off" in open_app(page).warning[0].value
+    with pipeline_running():
+        for page in app.PAGES:
+            assert not open_app(page).warning
 
 
 def test_documents_can_be_searched_and_filtered(storage):

@@ -26,6 +26,7 @@ from document_extractor.extract import (
 )
 from document_extractor.ingest import Inbox, free_name, hash_file, watch
 from document_extractor.prepare import Prepared, prepare
+from document_extractor.presence import pipeline_running
 from document_extractor.storage import AlreadyReviewed, Status, Storage, StoredDocument
 from document_extractor.validate import find_issues
 
@@ -154,7 +155,7 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
     logging.getLogger("httpx").setLevel(logging.WARNING)
 
-    with Storage() as storage:
+    with pipeline_running(), Storage() as storage:
         pipeline = Pipeline(storage)
         try:
             if args.retry_failed:

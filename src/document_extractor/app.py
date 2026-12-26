@@ -15,6 +15,7 @@ from pydantic import ValidationError
 from document_extractor import config
 from document_extractor.ingest import save_to_folder
 from document_extractor.prepare import SUPPORTED_SUFFIXES, render_pages
+from document_extractor.presence import is_pipeline_running
 from document_extractor.schema import Document, DocumentType
 from document_extractor.storage import Status, Storage, StoredDocument
 from document_extractor.validate import Issue, find_issues
@@ -56,7 +57,17 @@ def main() -> None:
         st.sidebar.caption(f"{waiting} to review" if waiting else "Nothing to review")
         if message := st.session_state.pop("message", None):
             st.toast(message, icon=":material/check:")
+        _warn_when_pipeline_is_off()
         {"Documents": documents_page, "Review": review_page, "Totals": totals_page}[page](storage)
+
+
+@st.fragment(run_every=REFRESH_SECONDS)
+def _warn_when_pipeline_is_off() -> None:
+    if not is_pipeline_running():
+        st.warning(
+            "The pipeline is off, so new files wait in the inbox. Double-click start.bat to start it.",
+            icon=":material/warning:",
+        )
 
 
 def _open(document_id: int) -> None:
