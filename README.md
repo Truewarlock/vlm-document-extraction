@@ -16,6 +16,10 @@ uv run pytest
 
 ## Use
 
+Double-click `start.bat` to start everything and open the interface. To stop, close the two minimized windows, "Document pipeline" and "Document interface".
+
+Or start the parts by hand:
+
 ```powershell
 uv run python -m document_extractor.pipeline                  # watch the inbox folder
 uv run python -m document_extractor.pipeline --once           # process what is there, then stop
@@ -28,6 +32,8 @@ Open the interface from this folder, so that its settings apply (they limit it t
 ```powershell
 uv run streamlit run src/document_extractor/app.py
 ```
+
+Drop files on the Documents page, or copy them into `inbox/`. Either way the pipeline must be running to process them.
 
 Files leave `inbox/`: new ones move to `data/files/`, and copies of known ones to `data/duplicates/`.
 

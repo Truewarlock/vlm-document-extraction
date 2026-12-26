@@ -72,6 +72,25 @@ def test_documents_can_be_searched_and_filtered(storage):
     assert not at.exception
 
 
+def test_dropped_files_are_saved_to_the_inbox_once(storage, tmp_path, monkeypatch):
+    inbox = tmp_path / "inbox"
+    monkeypatch.setattr(config, "INBOX_DIR", inbox)
+    at = open_app()
+    at.file_uploader[0].set_value(
+        [
+            ("receipt.jpg", b"one", "image/jpeg"),
+            ("receipt.jpg", b"two", "image/jpeg"),
+            ("empty.pdf", b"", "application/pdf"),
+        ]
+    ).run()
+    assert not at.exception
+    assert at.toast[0].value == "Files added to the inbox: 2"
+    assert at.file_uploader[0].value == []
+    at.run()
+    saved = {path.name: path.read_bytes() for path in inbox.iterdir()}
+    assert saved == {"receipt.jpg": b"one", "receipt (2).jpg": b"two"}
+
+
 def test_wrong_document_is_corrected_and_the_next_one_opens(storage):
     first = add(storage, "a", total=45.5)
     second = add(storage, "b", document_date=None)

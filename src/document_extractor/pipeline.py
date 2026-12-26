@@ -24,7 +24,7 @@ from document_extractor.extract import (
     ModelUnavailable,
     extract,
 )
-from document_extractor.ingest import Inbox, hash_file, watch
+from document_extractor.ingest import Inbox, free_name, hash_file, watch
 from document_extractor.prepare import Prepared, prepare
 from document_extractor.storage import AlreadyReviewed, Status, Storage, StoredDocument
 from document_extractor.validate import find_issues
@@ -59,7 +59,7 @@ class Pipeline:
         if document_id is None:
             known = self.storage.find_by_hash(file_hash)
             if known.file_path.exists():
-                shutil.move(path, _free_name(self.duplicates / path.name))
+                shutil.move(path, free_name(self.duplicates / path.name))
                 log.info("%s: duplicate of document %d", path.name, known.id)
                 return None
             document_id, target = known.id, known.file_path
@@ -144,14 +144,6 @@ def _wait(changed: threading.Event, stop: threading.Event, seconds: float) -> No
     for _ in range(round(seconds)):
         if stop.is_set() or changed.wait(1):
             return
-
-
-def _free_name(path: Path) -> Path:
-    candidate, number = path, 2
-    while candidate.exists():
-        candidate = path.with_stem(f"{path.stem} ({number})")
-        number += 1
-    return candidate
 
 
 def main() -> int:

@@ -13,7 +13,8 @@ import streamlit as st
 from pydantic import ValidationError
 
 from document_extractor import config
-from document_extractor.prepare import render_pages
+from document_extractor.ingest import save_to_folder
+from document_extractor.prepare import SUPPORTED_SUFFIXES, render_pages
 from document_extractor.schema import Document, DocumentType
 from document_extractor.storage import Status, Storage, StoredDocument
 from document_extractor.validate import Issue, find_issues
@@ -72,6 +73,7 @@ def _review_queue(storage: Storage) -> list[int]:
 
 def documents_page(storage: Storage) -> None:
     st.title("Documents")
+    _show_upload()
     search, statuses, types = st.columns([2, 2, 1])
     text = search.text_input("Search", placeholder="Vendor, item or text", key="search")
     status = statuses.multiselect(
@@ -92,7 +94,7 @@ def documents_page(storage: Storage) -> None:
     ]
     if not found:
         st.info("No documents match." if text or status or document_type else
-                "No documents yet. Start the pipeline and drop a file into the inbox folder.")
+                "No documents yet. Start the pipeline and add a file above.")
         return
 
     duplicates = storage.possible_duplicates()
@@ -116,6 +118,29 @@ def documents_page(storage: Storage) -> None:
             "No.": st.column_config.NumberColumn(width=50),
             "Note": st.column_config.TextColumn(width=140),
         },
+    )
+
+
+def _show_upload() -> None:
+    """Put dropped files in the inbox, where the pipeline finds them."""
+    # A new key empties the widget, so that the next run does not save the files again.
+    number = st.session_state.setdefault("upload_number", 0)
+    key = f"upload_{number}"
+
+    def save() -> None:
+        files = [file for file in st.session_state[key] if file.size]  # the inbox skips empty ones
+        for file in files:
+            save_to_folder(config.INBOX_DIR, file.name, file.getvalue())
+        st.session_state.upload_number = number + 1
+        st.session_state.message = f"Files added to the inbox: {len(files)}"
+
+    st.file_uploader(
+        "Add receipts or bills",
+        type=sorted(suffix.removeprefix(".") for suffix in SUPPORTED_SUFFIXES),
+        accept_multiple_files=True,
+        key=key,
+        on_change=save,
+        help="They are processed while the pipeline is running. Refresh the page to see the result.",
     )
 
 

@@ -64,6 +64,23 @@ def _can_open(path: Path) -> bool:
         return False
 
 
+def free_name(path: Path) -> Path:
+    candidate, number = path, 2
+    while candidate.exists():
+        candidate = path.with_stem(f"{path.stem} ({number})")
+        number += 1
+    return candidate
+
+
+def save_to_folder(folder: Path, name: str, content: bytes) -> Path:
+    """Write a file under a name that is ignored until it is complete, then rename it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    target = free_name(folder / Path(name).name)
+    partial = target.with_name(target.name + ".part")
+    partial.write_bytes(content)
+    return partial.rename(target)
+
+
 @contextmanager
 def watch(folder: Path, changed: threading.Event) -> Iterator[None]:
     """Set `changed` whenever something happens in the folder."""
