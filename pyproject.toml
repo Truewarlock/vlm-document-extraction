@@ -22,6 +22,7 @@ packages = ["src/document_extractor"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["eval"]
 
 [dependency-groups]
 dev = [
