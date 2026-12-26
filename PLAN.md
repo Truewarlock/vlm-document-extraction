@@ -26,7 +26,7 @@ Target machine: Windows, Intel i9, RTX 2070 SUPER (8 GB VRAM).
 | Part | Choice |
 |---|---|
 | Model runner | Ollama |
-| Vision model | `qwen3-vl:4b` (compare with `qwen3-vl:8b`) |
+| Vision model | `qwen3-vl:4b-instruct` (compare with `qwen3-vl:8b-instruct`) |
 | Language | Python 3.12, managed with uv |
 | PDF handling | pypdfium2 |
 | Image preparation | Pillow |
@@ -173,7 +173,7 @@ repo/
 ### Milestone 0: check the model
 - [ ] Create `D:\document-extractor\` and set the environment variables from section 2
 - [ ] Install Ollama and uv on drive D
-- [ ] Pull `qwen3-vl:4b` and check that `D:\LLM\models\` grows by a few GB
+- [ ] Pull `qwen3-vl:4b-instruct` and check that `D:\LLM\models\` grows by a few GB
 - [ ] Try 5-10 real documents from the command line
 - [ ] Confirm with `ollama ps` that the model runs on the GPU
 
